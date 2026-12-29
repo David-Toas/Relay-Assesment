@@ -84,6 +84,21 @@ describe("request API route handlers", () => {
     expect(result.items[0]).toMatchObject({ id: "SR-1042", customer: "Olivia Chen", status: "Pending" });
   });
 
+  it("finds requests by assigned provider name through the list route", async () => {
+    seedSession(1);
+    const response = await listRequests(new Request(
+      "http://localhost/api/requests?search=Marcus%20Reed&page=1&pageSize=50",
+    ));
+    const result = await response.json() as {
+      items: Array<{ providerId: string | null }>;
+      total: number;
+    };
+
+    expect(response.status).toBe(200);
+    expect(result.total).toBeGreaterThan(0);
+    expect(result.items.every((item) => item.providerId === "PR-201")).toBe(true);
+  });
+
   it("recovers from invalid list filters when retried with a valid query", async () => {
     seedSession(0);
     const invalidResponse = await listRequests(new Request(

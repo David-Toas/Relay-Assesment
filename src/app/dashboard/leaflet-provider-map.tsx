@@ -65,6 +65,7 @@ export default function LeafletProviderMap({
                   <strong>{provider.name}</strong>
                   <span>{provider.status}{stale ? " · Stale location" : ""}</span>
                   <small>{provider.location.lat.toFixed(4)}, {provider.location.lng.toFixed(4)}</small>
+                  <small>Location updated {new Date(provider.updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small>
                 </div>
               </Popup>
             </Marker>

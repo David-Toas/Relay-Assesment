@@ -29,14 +29,19 @@ export function CoordinateMap({
       <span className="map-place place-three">ZILKER</span>
       {points.map(({ provider, x, y }) => {
         const stale = now - new Date(provider.updatedAt).getTime() > 5 * 60_000;
+        const statusClass = provider.status.toLowerCase().replace(" ", "-");
+        const locationUpdatedAt = new Date(provider.updatedAt).toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        });
         return (
           <button
             type="button"
             key={provider.id}
-            className={`map-pin ${provider.status === "Offline" ? "pin-offline" : ""} ${stale ? "pin-stale" : ""}`}
+            className={`map-pin map-pin-${statusClass} ${stale ? "pin-stale" : ""}`}
             style={{ left: `${x}%`, top: `${y}%` }}
-            title={`${provider.name} · ${provider.status}${stale ? " · stale location" : ""}`}
-            aria-label={`${provider.name}, ${provider.status}${stale ? ", stale location" : ""}`}
+            title={`${provider.name} · ${provider.status}${stale ? " · stale location" : ""} · location updated ${locationUpdatedAt}`}
+            aria-label={`${provider.name}, ${provider.status}${stale ? ", stale location" : ""}, location updated at ${locationUpdatedAt}`}
             onClick={() => onProviderSelect(provider)}
           >
             <Truck size={14} />
@@ -44,7 +49,7 @@ export function CoordinateMap({
         );
       })}
       <div className="map-scale"><MapPin size={12} /> AUSTIN, TX <span>30.27° N · 97.74° W</span></div>
-      <div className="map-legend"><span><i className="legend-green" /> Available</span><span><i className="legend-blue" /> En route</span><span><i className="legend-gray" /> Offline</span></div>
+      <div className="map-legend"><span><i className="legend-green" /> Available</span><span><i className="legend-blue" /> En route</span><span><i className="legend-amber" /> Busy</span><span><i className="legend-gray" /> Offline</span></div>
     </div>
   );
 }

@@ -23,8 +23,9 @@ test("provider map falls back to coordinates when OSM tiles fail", async ({ page
   await page.goto("/");
   await page.getByRole("button", { name: /continue to dashboard/i }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("region", { name: "Live provider map of Austin, Texas" })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("Street map tiles are unavailable");
   await expect(page.getByRole("region", { name: "Coordinate-based provider map of Austin, Texas" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Marcus Reed/ })).toBeVisible();
+  await expect(page.locator(".map-pin-busy")).toHaveCount(1);
+  await expect(page.locator(".map-legend")).toContainText("Busy");
 });

@@ -1,10 +1,20 @@
-import type { RequestPage, RequestQuery, RequestStatus, ServiceRequest } from "./types";
+import type { Provider, RequestPage, RequestQuery, RequestStatus, ServiceRequest } from "./types";
 
-export function queryRequests(requests: ServiceRequest[], query: RequestQuery): RequestPage {
+export function queryRequests(
+  requests: ServiceRequest[],
+  query: RequestQuery,
+  providers: Provider[] = [],
+): RequestPage {
   const search = query.search.trim().toLocaleLowerCase();
+  const providerNames = new Map(providers.map((provider) => [provider.id, provider.name]));
   const filtered = requests.filter((request) => {
     const matchesSearch = !search
-      || [request.id, request.customer, request.providerId ?? ""].some((value) => value.toLocaleLowerCase().includes(search));
+      || [
+        request.id,
+        request.customer,
+        request.providerId ?? "",
+        request.providerId ? providerNames.get(request.providerId) ?? "" : "",
+      ].some((value) => value.toLocaleLowerCase().includes(search));
     return matchesSearch && (!query.status || request.status === query.status);
   });
 

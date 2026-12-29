@@ -26,6 +26,7 @@ These are synthetic local demo credentials, not production credentials.
 
 - Role-aware sign-in/sign-out, session expiry, protected dashboard route, and server-side authorization on protected APIs.
 - Forty seeded requests covering all four statuses, with API-side search, filtering, sorting, and pagination.
+- CSV export for all requests matching the current search, status filter, and sort order.
 - Request details with pickup/destination coordinates, provider, current status, and timestamps.
 - Admin cancellation with confirmation, pending-state enforcement, duplicate submission prevention, error feedback, and refreshed queries.
 - Six simulated providers and an event stream that updates locations and request statuses. Event IDs and sequence numbers reject duplicate/out-of-order updates; reconnects trigger a data resync.
@@ -58,7 +59,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Vitest covers request filtering/pagination, client API error-and-retry behavior, duplicate/outdated event rejection, and the actual request route handlers (viewer cancellation returns 403, non-pending cancellation returns 409, and list validation/filtering/retry behavior). Playwright exercises admin sign-in/cancellation and OSM tile rendering/fallback in a browser.
+Vitest covers request filtering/pagination, CSV escaping, client API error-and-retry behavior, duplicate/outdated event rejection, and the actual request route handlers (viewer cancellation returns 403, non-pending cancellation returns 409, and list validation/filtering/retry behavior). Playwright exercises CSV download, admin sign-in/cancellation, and OSM tile rendering/fallback in a browser.
 
 ## Architecture, synchronization, and security
 
@@ -71,6 +72,4 @@ Vitest covers request filtering/pagination, client API error-and-retry behavior,
 
 ## AI assistance
 
-The assessment allows AI tools, and I used them in this project. I wrote the API integration and the application logic myself. That covers the route handlers, session and role handling, request search, filtering, sorting and pagination, the cancellation rules, and the event synchronization, including the handling of duplicate and out-of-order events. I also wrote and ran the tests.
-
-AI tools (Github Copilot) helped with the design implementation: page layout, Tailwind CSS styling, component markup, and the visual treatment of the tables and the provider map. I reviewed the generated code, connected it to my own logic, and can explain how every part of the submission works.
+I used GitHub Copilot for UI design, page and component markup, styling, and map/table presentation. I also used it to review and refine provider-name search, map status and location-update indicators, and related tests. I reviewed and tested these changes and can explain the submitted implementation.

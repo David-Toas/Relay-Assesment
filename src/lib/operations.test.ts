@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchJson } from "./client-api";
+import { requestsToCsv } from "./csv";
 import { acceptIncomingEvents } from "./live-events";
-import { seedRequests, users } from "./seed";
+import { seedProviders, seedRequests, users } from "./seed";
 import { cancelPendingRequest, getStore } from "./store";
 import { queryRequests } from "./request-data";
 import type { LiveEvent } from "./types";
@@ -35,6 +36,36 @@ describe("request list queries", () => {
     expect(pending.total).toBe(10);
     expect(pending.items).toHaveLength(4);
     expect(pending.items.every((request) => request.status === "Pending")).toBe(true);
+  });
+
+  it("searches assigned provider names as well as request and customer fields", () => {
+    const result = queryRequests(seedRequests(), {
+      page: 1,
+      pageSize: 10,
+      search: "marcus reed",
+      status: "",
+      sortBy: "id",
+      sortOrder: "asc",
+    }, seedProviders());
+
+    expect(result.total).toBeGreaterThan(0);
+    expect(result.items.every((request) => request.providerId === "PR-201")).toBe(true);
+  });
+});
+
+describe("request CSV export", () => {
+  it("quotes CSV values and protects spreadsheet formula cells", () => {
+    const request = {
+      ...seedRequests()[0],
+      customer: '=HYPERLINK("https://example.test","Open, request")',
+    };
+
+    const csv = requestsToCsv([request], seedProviders());
+
+    expect(csv.split("\r\n")[0]).toBe(
+      '"Request ID","Customer","Assigned provider","Status","Created at","Last updated","Pickup latitude","Pickup longitude","Destination latitude","Destination longitude"',
+    );
+    expect(csv).toContain(`"'=HYPERLINK(""https://example.test"",""Open, request"")"`);
   });
 });
 

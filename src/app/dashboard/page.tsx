@@ -11,12 +11,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, ArrowDown, ArrowDownUp, ArrowRight, ArrowUp, Bell,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3,
-  Filter, LogOut, MapPin, MoreHorizontal, PackageCheck, Radio, RefreshCw,
+  Download, Filter, LogOut, MapPin, PackageCheck, Radio, RefreshCw,
   Search, ShieldCheck, SlidersHorizontal, Truck, X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchJson, sessionExpired } from "@/lib/client-api";
+import { requestsToCsv } from "@/lib/csv";
 import { acceptIncomingEvents, type EventCursor } from "@/lib/live-events";
 import { ProviderMap } from "./provider-map";
 import type {
@@ -124,6 +125,10 @@ export default function DashboardPage() {
     queryFn: () => fetchJson<DetailResponse>(`/api/requests/${selectedId}`),
     enabled: Boolean(selectedId && user),
   });
+  const providerNames = useMemo(
+    () => new Map((providersQuery.data?.providers ?? []).map((provider) => [provider.id, provider.name])),
+    [providersQuery.data],
+  );
 
   const signOut = useMutation({
     mutationFn: () => fetchJson<{ success: boolean }>("/api/auth/logout", { method: "POST" }),
@@ -146,6 +151,41 @@ export default function DashboardPage() {
       ]);
     },
     onError: (error) => setActionError(error instanceof Error ? error.message : "The request could not be cancelled."),
+  });
+  const exportRequests = useMutation({
+    mutationFn: async () => {
+      const params = new URLSearchParams({
+        page: "1",
+        pageSize: "50",
+        search: searchInput.trim(),
+        status: statusFilter === "All statuses" ? "" : statusFilter,
+        sortBy,
+        sortOrder,
+      });
+      const requests: ServiceRequest[] = [];
+      let totalPages = 1;
+      for (let page = 1; page <= totalPages; page += 1) {
+        params.set("page", String(page));
+        const result = await fetchJson<RequestPage>(`/api/requests?${params}`);
+        requests.push(...result.items);
+        totalPages = result.totalPages;
+      }
+      const { providers } = await fetchJson<ProvidersResponse>("/api/providers");
+      return requestsToCsv(requests, providers);
+    },
+    onSuccess: (csv) => {
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `relay-requests-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setToast("Request CSV exported.");
+      window.setTimeout(() => setToast(""), 3800);
+    },
+    onError: (error) => {
+      setToast(error instanceof Error ? `CSV export failed: ${error.message}` : "CSV export failed.");
+    },
   });
 
   useEffect(() => {
@@ -271,9 +311,12 @@ export default function DashboardPage() {
       accessorKey: "providerId",
       header: "Assigned provider",
       enableSorting: false,
-      cell: (info) => info.getValue<string | null>()
-        ? <span className="assigned-provider"><span className="mini-provider-dot" /> {info.getValue<string>()}</span>
-        : <span className="unassigned">Unassigned</span>,
+      cell: (info) => {
+        const providerId = info.getValue<string | null>();
+        return providerId
+          ? <span className="assigned-provider" title={`Provider ID: ${providerId}`}><span className="mini-provider-dot" /> {providerNames.get(providerId) ?? providerId}</span>
+          : <span className="unassigned">Unassigned</span>;
+      },
     },
     {
       accessorKey: "status",
@@ -296,7 +339,7 @@ export default function DashboardPage() {
       enableSorting: false,
       cell: ({ row }) => <button className="row-open" type="button" aria-label={`View ${row.original.id}`} onClick={() => { setSelectedId(row.original.id); setConfirmCancel(false); setActionError(""); }}><ArrowRight size={16} /></button>,
     },
-  ], [clock]);
+  ], [clock, providerNames]);
 
   // TanStack Table's stateful instance is intentionally not compiler-memoized.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -323,6 +366,10 @@ export default function DashboardPage() {
 
   const counts = summaryQuery.data?.counts;
   const providers = providersQuery.data?.providers ?? [];
+  const latestLocationUpdate = providers.reduce(
+    (latest, provider) => Math.max(latest, new Date(provider.updatedAt).getTime()),
+    0,
+  );
   const selectedRequest = detailQuery.data?.request;
   const totalPages = requestQuery.data?.totalPages ?? 1;
   const visiblePage = requestQuery.data?.page ?? currentPage;
@@ -382,7 +429,7 @@ export default function DashboardPage() {
           <section className="operations-grid">
             <article className="panel map-panel" id="providers-section">
               <div className="panel-heading"><div><p className="panel-eyebrow">FIELD NETWORK</p><h2>Provider locations</h2></div><button className="subtle-button" type="button" onClick={() => void providersQuery.refetch()} aria-label="Refresh provider locations"><RefreshCw size={15} /></button></div>
-              <div className="map-subheading"><span><span className="map-live-dot" /> {providers.length} providers on the map</span><span className="map-updated">Updated just now</span></div>
+              <div className="map-subheading"><span><span className="map-live-dot" /> {providers.length} providers on the map</span><span className="map-updated">Updated {latestLocationUpdate ? formatAgo(new Date(latestLocationUpdate).toISOString(), clock) : "—"}</span></div>
               {providersQuery.isError
                 ? <div className="panel-state"><p>Provider locations couldn’t be loaded.</p><button className="outline-button" type="button" onClick={() => providersQuery.refetch()}>Retry</button></div>
                 : <ProviderMap providers={providers} now={clock} onProviderSelect={(provider) => setToast(`${provider.name} · ${provider.status} · ${provider.location.lat.toFixed(4)}, ${provider.location.lng.toFixed(4)}`)} />}
@@ -405,7 +452,7 @@ export default function DashboardPage() {
           </section>
 
           <section className="panel requests-panel" id="requests-section">
-            <div className="requests-heading"><div><p className="panel-eyebrow">SERVICE QUEUE</p><h2>Service requests <span className="request-total">{requestQuery.isError ? "—" : totalRequests}</span></h2></div><button className="outline-button export-button" type="button" onClick={() => setToast("Export is not included in this demo.")}><MoreHorizontal size={17} /> More actions</button></div>
+            <div className="requests-heading"><div><p className="panel-eyebrow">SERVICE QUEUE</p><h2>Service requests <span className="request-total">{requestQuery.isError ? "—" : totalRequests}</span></h2></div><button className="outline-button export-button" type="button" onClick={() => exportRequests.mutate()} disabled={exportRequests.isPending}><Download size={17} /> {exportRequests.isPending ? "Preparing CSV…" : "Export CSV"}</button></div>
             <div className="table-toolbar">
               <label className="search-control"><Search size={16} /><input type="search" placeholder="Search request, customer, provider..." value={searchInput} onChange={(event) => setSearchInput(event.target.value)} aria-label="Search requests" />{searchInput && <button type="button" aria-label="Clear search" onClick={() => setSearchInput("")}><X size={14} /></button>}<kbd>⌘ K</kbd></label>
               <div className="toolbar-right"><label className="filter-control"><Filter size={15} /><select aria-label="Filter by status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as RequestStatus | "All statuses"); setCurrentPage(1); }}>{requestStatusList.map((status) => <option key={status} value={status}>{status}</option>)}</select><ChevronDown size={14} /></label><button className="outline-button filter-button" type="button" onClick={() => { setStatusFilter("All statuses"); setSearchInput(""); setSorting([{ id: "createdAt", desc: true }]); setCurrentPage(1); }}><SlidersHorizontal size={15} /> Reset</button></div>

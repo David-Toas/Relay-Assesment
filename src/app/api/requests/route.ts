@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/http";
 import { parseRequestStatus, queryRequests } from "@/lib/request-data";
-import { snapshotRequests } from "@/lib/store";
+import { snapshotProviders, snapshotRequests } from "@/lib/store";
 import type { RequestQuery } from "@/lib/types";
 
 const sortFields: RequestQuery["sortBy"][] = ["createdAt", "updatedAt", "id", "customer", "status"];
@@ -30,6 +30,6 @@ export async function GET(request: Request) {
     status,
     sortBy: sortBy as RequestQuery["sortBy"],
     sortOrder: sortOrder as RequestQuery["sortOrder"],
-  });
+  }, snapshotProviders());
   return NextResponse.json(result);
 }

@@ -58,7 +58,7 @@ export default function SignInPage() {
           <div className="story-stats">
             <div><strong>24<span>/7</span></strong><small>Live visibility</small></div>
             <div><strong>06</strong><small>Field providers</small></div>
-            <div><strong>99<span>%</span></strong><small>Operational clarity</small></div>
+            <div><strong>40</strong><small>Seeded demo requests</small></div>
           </div>
         </div>
         <div className="story-footer"><ShieldCheck size={15} /> Secure operations workspace <span>•</span> Demo environment</div>
